@@ -1,6 +1,6 @@
 // An app that installed the package from npm, and that still uses CommonJS.
 const { PrismaPg } = require('@prisma/adapter-pg')
-const { upsertMany, withUpsertMany } = require('upsertmany')
+const { upsertMany, withUpsertMany } = require('prisma-extension-upsertmany')
 const { PrismaClient } = require('./generated')
 
 async function main() {
@@ -11,7 +11,7 @@ async function main() {
   await prisma.product.deleteMany()
   const results = [await upsert(['a']), await upsert(['a', 'b'])]
   await prisma.$disconnect()
-  const { upsertMany: imported } = await import('upsertmany')
+  const { upsertMany: imported } = await import('prisma-extension-upsertmany')
   if (imported !== upsertMany) throw new Error('import and require are not the same module')
   const [first, second] = results.map(({ created, updated }) => `${created}+${updated}`)
   if (first !== '1+0' || second !== '1+1') throw new Error(`wrong counts: ${first} ${second}`)

@@ -1,5 +1,5 @@
 {
-  "name": "upsertmany",
+  "name": "prisma-extension-upsertmany",
   "version": "0.1.0",
   "description": "A typed upsertMany for Prisma 7 and PostgreSQL: one statement per batch, all or nothing.",
   "keywords": [

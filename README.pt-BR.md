@@ -3,7 +3,7 @@
 `upsertMany` para Prisma 7 e PostgreSQL: cria as linhas novas e atualiza as que já existem, em poucos comandos, tudo ou nada.
 
 [![CI](https://github.com/marden-melo/upsertmany/actions/workflows/ci.yml/badge.svg)](https://github.com/marden-melo/upsertmany/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/upsertmany)](https://www.npmjs.com/package/upsertmany)
+[![npm](https://img.shields.io/npm/v/prisma-extension-upsertmany)](https://www.npmjs.com/package/prisma-extension-upsertmany)
 
 [English](https://github.com/marden-melo/upsertmany/blob/main/README.md)
 
@@ -23,14 +23,14 @@ O Prisma tem `createMany` e `updateMany`, mas [não tem `upsertMany`](https://gi
 ## Preparar
 
 ```sh
-npm install upsertmany
+npm install prisma-extension-upsertmany
 ```
 
 Você já tem um cliente com um adaptador. Passe o adaptador por `withUpsertMany` e acrescente a extensão:
 
 ```ts
 import { PrismaPg } from '@prisma/adapter-pg'
-import { upsertMany, withUpsertMany } from 'upsertmany'
+import { upsertMany, withUpsertMany } from 'prisma-extension-upsertmany'
 import { PrismaClient } from './generated/prisma/client'
 
 const adapter = withUpsertMany(new PrismaPg({ connectionString: process.env.DATABASE_URL }))
@@ -87,7 +87,7 @@ await prisma.$transaction(async (tx) => {
 Os erros deste pacote são um `UpsertManyError` com um `code`, e com as posições em `rows` quando são sobre algumas das linhas. Eles nunca trazem os valores:
 
 ```ts
-import { UpsertManyError } from 'upsertmany'
+import { UpsertManyError } from 'prisma-extension-upsertmany'
 
 try {
   await prisma.product.upsertMany({ by: ['sku'], data: rows })

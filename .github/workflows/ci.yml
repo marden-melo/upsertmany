@@ -94,7 +94,7 @@ jobs:
         run: |
           cp -r test/consumer "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
           npm init -y > /dev/null
-          npm install ../upsertmany-*.tgz prisma@7.10.1 @prisma/client@7.10.1 @prisma/adapter-pg@7.10.1
+          npm install ../prisma-extension-upsertmany-*.tgz prisma@7.10.1 @prisma/client@7.10.1 @prisma/adapter-pg@7.10.1
           npx prisma generate
           npx prisma db push
           node app.cjs

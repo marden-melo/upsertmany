@@ -254,7 +254,7 @@ function transactionOf(client: Client): string | undefined {
 
 const lastOf = new Map<string, Promise<unknown>>()
 
-/** Savepoints of the same transaction can not overlap. */
+/** Savepoints of the same transaction cannot overlap. */
 async function inTurn(transaction: string, work: () => Promise<void>): Promise<void> {
   const previous = lastOf.get(transaction) ?? Promise.resolve()
   const mine = previous.then(work, work)

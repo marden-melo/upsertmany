@@ -56,7 +56,7 @@ export function prepareRows(
       throw new UpsertManyError(
         'DUPLICATE_KEY',
         `data[${first}] and data[${index}] have the same ${by.join(' + ')}. ` +
-          'Keep only one of them, because upsertMany can not know which one is right',
+          'Keep only one of them, because upsertMany cannot know which one is right',
         { rows: [first, index] },
       )
     }

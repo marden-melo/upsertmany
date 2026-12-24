@@ -119,7 +119,7 @@ Half of the rows are new and half already exist, in a table with 11 columns and 
 | `$transaction([upsert, upsert, ...])` |     0.39 s |      3.43 s |                4.05 s |
 | `INSERT ... ON CONFLICT` by hand      |     0.04 s |      0.20 s |                0.06 s |
 
-So it is not magic: near the database, it is about 1.5 times as fast as ten `upsert` at a time, which are not all or nothing. The difference grows with the distance. SQL by hand is 3 to 4 times as fast as `upsertMany`, because Prisma checks and converts each value.
+So it is not magic: near the database, it is about 1.5 times as fast as ten `upsert` at a time, which are not all or nothing. The difference grows with the distance. SQL by hand is 2 to 4 times as fast as `upsertMany`, because Prisma checks and converts each value.
 
 With 10,000 rows, the whole process reached 346 MB with `upsertMany`, 270 MB with ten at a time, 659 MB with `$transaction([...])` and 183 MB with SQL by hand. Node.js with Prisma and no rows takes 136 MB.
 
@@ -127,8 +127,9 @@ Medians of 5 runs, each in a new process, on December 24, 2026, with Prisma 7.10
 
 ## Tested with
 
-- Prisma 7.0.1, 7.3.0, 7.8.0, 7.9.1 and 7.10.1, with `@prisma/adapter-pg` and with both generators, `prisma-client` and `prisma-client-js`.
-- PostgreSQL 14, 15, 16, 17 and 18.
+- Prisma 7.0.1, 7.3.0, 7.8.0, 7.9.1 and 7.10.1, with `@prisma/adapter-pg` and PostgreSQL 17.
+- PostgreSQL 14, 15, 16, 17 and 18, with Prisma 7.10.1.
+- Both generators: `prisma-client` in all of these, and `prisma-client-js` with Prisma 7.10.1.
 
 The main test writes random rows with 45 columns of every type that Prisma has for PostgreSQL, once with `upsertMany` and once with the `upsert` of Prisma, row by row, and compares each column of the two tables. Others stop the connection halfway, write the same rows from eight calls at the same time, and put triggers and locks in the way.
 
@@ -137,7 +138,7 @@ The main test writes random rows with 45 columns of every type that Prisma has f
 ## When not to use it
 
 - **For a few rows**, `upsert` in a loop is simple and fast enough.
-- **For very large imports**, SQL written by hand is faster, and `COPY` into a temporary table is faster still. This package builds all rows in memory and holds the locks until the end. Send a large file in parts, if it does not have to be all or nothing.
+- **For very large imports**, SQL written by hand is faster, and `COPY` into a temporary table usually even more. This package builds all rows in memory and holds the locks until the end. Send a large file in parts, if it does not have to be all or nothing.
 - **If you need the rows back**, or something in the update that is not the value that you sent, such as `{ increment: 1 }`.
 
 ## Limits
@@ -150,11 +151,13 @@ The main test writes random rows with 45 columns of every type that Prisma has f
 - Extensions that run each query in a transaction of its own, which some do for row-level security, are refused. Extensions with `query` see a `createMany`, and not an `upsertMany`.
 - Tables with partitions, unique keys with a condition (`where`) and relations inside `data` are not supported.
 - With `@default(autoincrement())`, PostgreSQL takes a number even for the rows that are updated, as in any upsert, so there will be gaps.
-- It is ESM only. With `require`, it needs a Node.js that can load ESM that way, which all the versions that Prisma 7.3 and newer accept can do.
+- It is an ES module. CommonJS apps can `require` it in the versions of Node.js that Prisma 7 accepts: 20.19, 22.12, 24 or newer ones of each line. On the first ones of the 22 line, Node.js prints a warning that this is experimental.
 
 ## How it works
 
 It calls `createMany` with `skipDuplicates`, so Prisma checks and converts every value as it always does. On the way to the database, the adapter replaces the end of the statement, `ON CONFLICT DO NOTHING`, with `ON CONFLICT (key) DO UPDATE SET ... RETURNING ...`. No value is ever put into the text of the SQL. Every other query goes through untouched.
+
+The query log of Prisma shows the statement as Prisma wrote it, with `DO NOTHING`. The log of the database shows the one that ran.
 
 It has no dependencies.
 

@@ -54,18 +54,18 @@ export async function newGenerator(prisma: Client) {
   await prisma.product.upsertMany({ by: ['sku'], data: [{ sku: 'a', stock: '1' }] })
   // @ts-expect-error `sku` is required
   await prisma.product.upsertMany({ by: ['sku'], data: [{ name: 'A' }] })
-  // @ts-expect-error a key can not be missing, even if the column is optional
+  // @ts-expect-error a key cannot be missing, even if the column is optional
   await prisma.product.upsertMany({ by: ['region', 'ref'], data: [{ sku: 'a', region: 'x' }] })
   const nullKey = [{ sku: 'a', region: 'x', ref: null }]
-  // @ts-expect-error a key can not be null
+  // @ts-expect-error a key cannot be null
   await prisma.product.upsertMany({ by: ['region', 'ref'], data: nullKey })
   const relation = { create: { name: 'x' } }
-  // @ts-expect-error relations can not be written
+  // @ts-expect-error relations cannot be written
   await prisma.product.upsertMany({ by: ['sku'], data: [{ sku: 'a', shop: relation }] })
 
   // @ts-expect-error there is no `price`
   await prisma.product.upsertMany({ by: ['sku'], data: [], createOnly: ['price'] })
-  // @ts-expect-error the key is never updated, so it can not be in `createOnly`
+  // @ts-expect-error the key is never updated, so it cannot be in `createOnly`
   await prisma.product.upsertMany({ by: ['sku'], data: [], createOnly: ['sku'] })
   // @ts-expect-error not a query of Prisma
   await prisma.$transaction([prisma.tag.upsertMany({ by: ['name'], data: [] })])

@@ -123,7 +123,7 @@ Metade das linhas é nova e metade já existe, numa tabela com 11 colunas e 3 ch
 
 Ou seja, não é mágica: perto do banco, ele é cerca de 1,5 vez mais rápido que dez `upsert` de cada vez, que não são tudo ou nada. A diferença cresce com a distância. SQL à mão é de 2 a 4 vezes mais rápido que o `upsertMany`, porque o Prisma confere e converte cada valor.
 
-Com 10.000 linhas, o processo inteiro chegou a 346 MB com `upsertMany`, 270 MB com dez de cada vez, 659 MB com `$transaction([...])` e 183 MB com SQL à mão. O Node.js com o Prisma e nenhuma linha ocupa 136 MB.
+Com 10.000 linhas, o processo inteiro chegou a cerca de 350 MB com `upsertMany`, 270 MB com dez de cada vez, 659 MB com `$transaction([...])` e 183 MB com SQL à mão. O Node.js com o Prisma e nenhuma linha ocupa 136 MB.
 
 São medianas de 5 rodadas, cada uma num processo novo, em 24 de dezembro de 2026, com Prisma 7.10.1, PostgreSQL 17 em contêiner e Node.js 24.21, num Mac com M4. A demora da rede é simulada. Você pode rodar [o script](https://github.com/marden-melo/upsertmany/blob/main/bench/run.ts) no seu computador.
 

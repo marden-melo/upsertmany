@@ -123,7 +123,7 @@ Half of the rows are new and half already exist, in a table with 11 columns and 
 
 So it is not magic: near the database, it is about 1.5 times as fast as ten `upsert` at a time, which are not all or nothing. The difference grows with the distance. SQL by hand is 2 to 4 times as fast as `upsertMany`, because Prisma checks and converts each value.
 
-With 10,000 rows, the whole process reached 346 MB with `upsertMany`, 270 MB with ten at a time, 659 MB with `$transaction([...])` and 183 MB with SQL by hand. Node.js with Prisma and no rows takes 136 MB.
+With 10,000 rows, the whole process reached about 350 MB with `upsertMany`, 270 MB with ten at a time, 659 MB with `$transaction([...])` and 183 MB with SQL by hand. Node.js with Prisma and no rows takes 136 MB.
 
 Medians of 5 runs, each in a new process, on December 24, 2026, with Prisma 7.10.1, PostgreSQL 17 in a container and Node.js 24.21, on a Mac with an M4. The delay is simulated. You can run [the script](https://github.com/marden-melo/upsertmany/blob/main/bench/run.ts) on your computer.
 

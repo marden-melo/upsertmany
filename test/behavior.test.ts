@@ -345,5 +345,6 @@ test('a JSON value that looks like Prisma.skip is still a value', async () => {
     prisma.subject.upsertMany({ by: ['tenant', 'code'], data: [{ ...row!, jsonN }] })
   await upsert({ old: 1 })
   await upsert({ ifUndefined: 'x' })
-  assert.deepEqual((await prisma.subject.findFirstOrThrow()).jsonN, { ifUndefined: 'x' })
+  const saved = await prisma.subject.findFirstOrThrow({ select: { jsonN: true } })
+  assert.deepEqual(saved.jsonN, { ifUndefined: 'x' })
 })

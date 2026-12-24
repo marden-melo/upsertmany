@@ -134,6 +134,7 @@ model Reference {
 model Shop {
   id       Int       @id @default(autoincrement())
   name     String    @unique
+  city     String?
   products Product[]
 
   @@schema("public")

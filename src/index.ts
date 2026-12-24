@@ -226,12 +226,17 @@ function targetOf(model: Model, { by, createOnly }: Options, fields: string[]): 
   for (const { name, isUpdatedAt } of model.fields.values()) {
     if (isUpdatedAt && !kept.has(name) && !update.includes(name)) update.push(name)
   }
+  // To write a column of a unique key, even with the same value, takes a lock that waits for every
+  // transaction that is creating a row with a foreign key to this one.
+  const unique = new Set(model.uniques.flat())
+  const unchanged = [...model.fields.keys()].find((name) => !unique.has(name)) ?? by[0]!
   const column = (name: string) => model.fields.get(name)!.column
   return {
     schema: model.schema,
     table: model.table,
     key: by.map(column),
     update: update.map(column),
+    unchanged: column(unchanged),
   }
 }
 

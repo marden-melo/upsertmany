@@ -5,6 +5,8 @@ export interface Target {
   key: string[]
   /** Columns to update when the row already exists. */
   update: string[]
+  /** The column to use when there is nothing to update. */
+  unchanged: string
 }
 
 const IDENTIFIER = '"(?:[^"]|"")*"'
@@ -40,7 +42,7 @@ export function toUpsert(sql: string, target: Target): string | undefined {
   const assignments = target.update.map((column) => `${quote(column)} = EXCLUDED.${quote(column)}`)
   if (assignments.length === 0) {
     // Nothing changes, but DO NOTHING would not return the row, and it could not be counted.
-    const column = quote(target.key[0]!)
+    const column = quote(target.unchanged)
     assignments.push(`${column} = ${table}.${column}`)
   }
   const returned = target.key.map((column) => `${table}.${quote(column)}::text`)

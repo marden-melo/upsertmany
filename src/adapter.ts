@@ -180,5 +180,13 @@ function explain(error: unknown, job: Job, target: Target): UpsertManyError | un
       error,
     )
   }
+  if (code === '0A000') {
+    return fail(
+      job,
+      'UNSUPPORTED_TABLE',
+      `upsertMany does not work with the table "${target.table}". Tables with partitions are not supported`,
+      error,
+    )
+  }
   return undefined
 }

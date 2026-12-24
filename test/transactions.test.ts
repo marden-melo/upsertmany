@@ -266,7 +266,9 @@ test('extensions from before and after see the rows, inside and outside of a tra
   }
 })
 
-test('the comments that Prisma can add to each statement', async () => {
+// Prisma 7.0 does not have them yet.
+const skip = Prisma.prismaVersion.client.startsWith('7.0.')
+test('the comments that Prisma can add to each statement', { skip }, async () => {
   const adapter = withUpsertMany(new PrismaPg({ connectionString: url }))
   const comments = [() => ({ route: "/a*b/'c'" })]
   const base = new PrismaClient({ adapter, comments, log: [{ emit: 'event', level: 'query' }] })

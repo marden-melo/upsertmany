@@ -34,7 +34,11 @@ const ways: Record<string, (rows: Row[]) => Promise<unknown>> = {
     }
     await Promise.all(Array.from({ length: 10 }, worker))
   },
-  transaction: (rows) => prisma.$transaction(rows.map(upsert), { timeout: 600_000 }),
+  transaction: (rows) => {
+    // Older versions of Prisma 7 do not have this option for a list.
+    const options: object = { timeout: 600_000 }
+    return prisma.$transaction(rows.map(upsert), options)
+  },
   raw: (rows) =>
     prisma.$transaction(
       async (tx) => {

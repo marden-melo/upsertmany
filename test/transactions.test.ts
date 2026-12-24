@@ -294,6 +294,29 @@ test('an extension can write to other tables during the call, also with upsertMa
   })
   assert.equal((await prisma.product.findFirstOrThrow()).stock, 2)
   assert.equal(await prisma.tag.count(), 4)
+
+  // The same, with the extension on the other side of ours.
+  const adapter = withUpsertMany(new PrismaPg({ connectionString: url }))
+  const before = new PrismaClient({ adapter })
+    .$extends((client) =>
+      client.$extends({
+        query: {
+          product: {
+            async createMany({ args, query }) {
+              await prisma.tag.createMany({ data: [{ name: 'before' }] })
+              return query(args)
+            },
+          },
+        },
+      }),
+    )
+    .$extends(upsertMany)
+  try {
+    await before.product.upsertMany({ by: ['sku'], data: [{ sku: 'a', stock: 3 }] })
+    assert.equal((await prisma.product.findFirstOrThrow()).stock, 3)
+  } finally {
+    await before.$disconnect()
+  }
 })
 
 test('extensions from before and after see the rows, inside and outside of a transaction', async () => {

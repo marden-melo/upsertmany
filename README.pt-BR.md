@@ -41,13 +41,15 @@ Não há nada para gerar, e nada muda no banco.
 
 ## Usar
 
-| Opção        |                                                                                        |
-| ------------ | -------------------------------------------------------------------------------------- |
-| `by`         | Os campos de uma chave única: `@id`, `@unique`, `@@id` ou `@@unique`                   |
-| `data`       | As linhas, como no `createMany`                                                        |
-| `createOnly` | Campos gravados quando a linha é criada, e que uma linha existente mantém              |
-| `timeout`    | O máximo que a chamada inteira pode levar, em milissegundos. Por padrão, não há limite |
-| `maxWait`    | O máximo de espera por uma conexão livre, em milissegundos. Por padrão, não há limite  |
+| Opção        |                                                                                   |
+| ------------ | --------------------------------------------------------------------------------- |
+| `by`         | Os campos de uma chave única: `@id`, `@unique`, `@@id` ou `@@unique`              |
+| `data`       | As linhas, como no `createMany`                                                   |
+| `createOnly` | Campos gravados quando a linha é criada, e que uma linha existente mantém         |
+| `timeout`    | Quanto a transação pode durar, em milissegundos. Por padrão, não há limite        |
+| `maxWait`    | Quanto esperar por uma conexão livre, em milissegundos. Por padrão, não há limite |
+
+O `timeout` é conferido entre um comando e outro, então não interrompe um que esteja esperando uma trava.
 
 Numa chave com mais de um campo, use os nomes dos campos, e não o nome da chave:
 
@@ -77,9 +79,9 @@ await prisma.$transaction(async (tx) => {
 ## O que ele não deixa acontecer
 
 - **Metade das linhas.** Todos os comandos de uma chamada ficam numa transação. Se um falha, nada daquela chamada permanece.
-- **Chave repetida.** Duas linhas com a mesma chave dão erro antes de qualquer gravação, com a posição das duas. Só você sabe qual está certa.
+- **Chave repetida.** Duas linhas com a mesma chave dão erro antes de qualquer gravação, com a posição das duas. Só você sabe qual está certa. Se só o banco percebe que são iguais, como numa coluna `citext`, tudo é desfeito.
 - **Chave com null.** Para uma chave única no PostgreSQL, cada null é diferente dos outros, e a linha seria inserida de novo a cada chamada.
-- **Deadlock entre duas chamadas.** As linhas são gravadas na ordem da chave. Veja a exceção em [Limites](#limites).
+- **Deadlock entre duas chamadas.** As linhas são gravadas na ordem da chave. Veja as exceções em [Limites](#limites).
 - **Surpresa silenciosa.** Se o Prisma montar um comando que não é exatamente o esperado, ou se o banco não confirmar todas as linhas, a chamada falha e é desfeita.
 
 Os erros deste pacote são um `UpsertManyError` com um `code`, e com as posições em `rows` quando são sobre algumas das linhas. Eles nunca trazem os valores:
@@ -145,10 +147,10 @@ O teste principal grava linhas sorteadas com 45 colunas, de todos os tipos que o
 
 - Só PostgreSQL, e só com um adaptador (driver adapter). O testado é o `@prisma/adapter-pg`.
 - Ele depende de como o Prisma funciona por dentro, e isso pode mudar em qualquer versão. Por isso ele confere cada comando e para quando não o reconhece. Teste antes de atualizar o Prisma.
-- Linhas com campos diferentes são gravadas em comandos diferentes, então duas chamadas com linhas assim ainda podem entrar em deadlock. O PostgreSQL interrompe uma delas, o Prisma dá o erro `P2034`, nada daquela chamada permanece, e você pode repeti-la.
+- Duas chamadas para as mesmas linhas ainda podem entrar em deadlock se usarem chaves diferentes no `by`, ou se tiverem linhas com campos diferentes, que vão em comandos separados. O PostgreSQL interrompe uma delas, o Prisma dá o erro `P2034`, nada daquela chamada permanece, e você pode repeti-la.
 - `prisma.$transaction([...])`, com uma lista, não aceita `upsertMany`. Use a forma com função.
 - Numa transação interativa, vale o limite de tempo dela, e o do Prisma é de 5 segundos por padrão. Espere o `upsertMany` terminar antes de começar outras consultas na mesma transação: se ele falhar, o que rodou ao mesmo tempo pode ser desfeito junto.
-- Extensões que rodam cada consulta numa transação própria, como algumas de segurança por linha (RLS), são recusadas. Extensões com `query` veem um `createMany`, e não um `upsertMany`.
+- Extensões que rodam cada consulta numa transação própria, como algumas de segurança por linha (RLS), são recusadas. Extensões com `query` veem um `createMany`, e não um `upsertMany`. Elas podem mudar as linhas, mas têm de acrescentar ou tirar os mesmos campos em todas.
 - Tabelas particionadas, chaves únicas com condição (`where`) e relações dentro de `data` não são suportadas.
 - Com `@default(autoincrement())`, o PostgreSQL gasta um número mesmo nas linhas atualizadas, como em qualquer upsert, e a sequência fica com buracos.
 - É um módulo ES. Apps em CommonJS podem usar `require` nas versões do Node.js que o Prisma 7 aceita: 20.19, 22.12, 24 ou mais novas de cada linha. Nas primeiras da linha 22, o Node.js avisa que isso é experimental.

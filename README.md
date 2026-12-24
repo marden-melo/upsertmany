@@ -41,13 +41,15 @@ There is nothing to generate and nothing changes in the database.
 
 ## Use
 
-| Option       |                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `by`         | The fields of a unique key: `@id`, `@unique`, `@@id` or `@@unique`                       |
-| `data`       | The rows, as in `createMany`                                                             |
-| `createOnly` | Fields that are written when a row is created, and that an existing row keeps            |
-| `timeout`    | The longest that the whole call can take, in milliseconds. There is no limit by default  |
-| `maxWait`    | The longest to wait for a free connection, in milliseconds. There is no limit by default |
+| Option       |                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `by`         | The fields of a unique key: `@id`, `@unique`, `@@id` or `@@unique`                    |
+| `data`       | The rows, as in `createMany`                                                          |
+| `createOnly` | Fields that are written when a row is created, and that an existing row keeps         |
+| `timeout`    | How long the transaction can take, in milliseconds. There is no limit by default      |
+| `maxWait`    | How long to wait for a free connection, in milliseconds. There is no limit by default |
+
+The `timeout` is checked between statements, so it does not interrupt one that is waiting for a lock.
 
 For a key with more than one field, use the names of the fields, and not the name of the key:
 
@@ -77,9 +79,9 @@ await prisma.$transaction(async (tx) => {
 ## What it does not let happen
 
 - **Half of the rows.** All statements of a call are in one transaction. If one fails, nothing of that call stays.
-- **A repeated key.** Two rows with the same key are an error before anything is written, with the position of both. Which one is right is something that only you know.
+- **A repeated key.** Two rows with the same key are an error before anything is written, with the position of both. Which one is right is something that only you know. If only the database sees that they are the same, as in a `citext` column, everything is undone.
 - **A key with null.** To a unique key in PostgreSQL, a null is different from every other null, so the row would be inserted again on each call.
-- **A deadlock between two calls.** The rows are written in the order of the key. See the exception under [Limits](#limits).
+- **A deadlock between two calls.** The rows are written in the order of the key. See the exceptions under [Limits](#limits).
 - **A silent surprise.** If Prisma writes a statement that is not exactly the expected one, or if the database does not confirm every row, the call fails and is undone.
 
 Errors of this package are an `UpsertManyError` with a `code`, and with the positions in `rows` when they are about some of the rows. They never have the values in them:
@@ -145,10 +147,10 @@ The main test writes random rows with 45 columns of every type that Prisma has f
 
 - Only PostgreSQL, and only with a driver adapter. `@prisma/adapter-pg` is the one that is tested.
 - It depends on how Prisma works inside, which can change in any version. That is why it checks each statement and stops when it does not know it. Test before you update Prisma.
-- Rows with different fields are written in different statements, so two calls with such rows can still deadlock. PostgreSQL then stops one of them, Prisma gives the error `P2034`, nothing of that call stays, and you can run it again.
+- Two calls for the same rows can still deadlock if they use different keys in `by`, or if they have rows with different fields, which go in different statements. PostgreSQL then stops one of them, Prisma gives the error `P2034`, nothing of that call stays, and you can run it again.
 - `prisma.$transaction([...])`, with an array, does not accept `upsertMany`. Use the one with a function.
 - In an interactive transaction, the time limit of that transaction is what counts, and the one of Prisma is 5 seconds by default. Wait for `upsertMany` before starting other queries in the same transaction: if it fails, what ran at the same time can be undone with it.
-- Extensions that run each query in a transaction of its own, which some do for row-level security, are refused. Extensions with `query` see a `createMany`, and not an `upsertMany`.
+- Extensions that run each query in a transaction of its own, which some do for row-level security, are refused. Extensions with `query` see a `createMany`, and not an `upsertMany`. They can change the rows, but have to add or remove the same fields in all of them.
 - Tables with partitions, unique keys with a condition (`where`) and relations inside `data` are not supported.
 - With `@default(autoincrement())`, PostgreSQL takes a number even for the rows that are updated, as in any upsert, so there will be gaps.
 - It is an ES module. CommonJS apps can `require` it in the versions of Node.js that Prisma 7 accepts: 20.19, 22.12, 24 or newer ones of each line. On the first ones of the 22 line, Node.js prints a warning that this is experimental.

@@ -28,9 +28,10 @@ test('calls for the same rows in other orders do not deadlock, and each row is c
 })
 
 test('the fields of a key in another order do not deadlock either', async () => {
-  const rows = Array.from({ length: 2000 }, (_, i) => ({
-    shop: i % 40,
-    shelf: String(i % 50) + 'x' + i,
+  // The two fields put the rows in opposite orders.
+  const rows = Array.from({ length: 4000 }, (_, i) => ({
+    shop: 10_000 + i,
+    shelf: String(20_000 - i),
     amount: i,
   }))
   for (let round = 0; round < 5; round++) {
@@ -42,7 +43,7 @@ test('the fields of a key in another order do not deadlock either', async () => 
     ])
     assert.equal(
       results.reduce((sum, { updated }) => sum + updated, 0),
-      round === 0 ? 6000 : 8000,
+      round === 0 ? 12_000 : 16_000,
     )
   }
 })

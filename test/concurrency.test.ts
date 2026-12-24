@@ -26,3 +26,23 @@ test('calls for the same rows in other orders do not deadlock, and each row is c
     assert.equal(notes[0]!._count, rows.length)
   }
 })
+
+test('the fields of a key in another order do not deadlock either', async () => {
+  const rows = Array.from({ length: 2000 }, (_, i) => ({
+    shop: i % 40,
+    shelf: String(i % 50) + 'x' + i,
+    amount: i,
+  }))
+  for (let round = 0; round < 5; round++) {
+    const results = await Promise.all([
+      prisma.stockItem.upsertMany({ by: ['shop', 'shelf'], data: rows }),
+      prisma.stockItem.upsertMany({ by: ['shelf', 'shop'], data: rows.toReversed() }),
+      prisma.stockItem.upsertMany({ by: ['shop', 'shelf'], data: rows.toReversed() }),
+      prisma.stockItem.upsertMany({ by: ['shelf', 'shop'], data: rows }),
+    ])
+    assert.equal(
+      results.reduce((sum, { updated }) => sum + updated, 0),
+      round === 0 ? 6000 : 8000,
+    )
+  }
+})

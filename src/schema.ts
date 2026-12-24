@@ -5,6 +5,8 @@ export interface Field {
   isList: boolean
   isUuid: boolean
   isUpdatedAt: boolean
+  /** The database fills it, and may not let anyone else do it. */
+  isGenerated: boolean
 }
 
 export interface Model {
@@ -93,6 +95,7 @@ function parseModel(
       isList: modifier === '[]',
       isUuid: attribute(attributes, '@db.Uuid') !== undefined,
       isUpdatedAt: attribute(attributes, '@updatedAt') !== undefined,
+      isGenerated: /\bdbgenerated\b/.test(attribute(attributes, '@default') ?? ''),
     })
     if (attribute(attributes, '@id') !== undefined) model.primaryKey = [field]
     const unique = attribute(attributes, '@unique')

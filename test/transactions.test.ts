@@ -211,19 +211,89 @@ test('an extension that runs each query in its own transaction is refused', asyn
   assert.equal(await prisma.product.count(), 0)
 })
 
-test('an extension that changes the rows is seen', async () => {
-  const dropping = prisma.$extends({
+type Rows = Prisma.ProductCreateManyInput[]
+/** An extension that changes what createMany gets. */
+const changing = (change: (rows: Rows) => unknown[]) =>
+  prisma.$extends({
     query: {
       product: {
         createMany: ({ args, query }) =>
-          query({ ...args, data: (args.data as Prisma.ProductCreateManyInput[]).slice(1) }),
+          query({ ...args, data: change(args.data as Rows) as Rows }),
       },
     },
   })
-  await assert.rejects(dropping.product.upsertMany({ by: ['sku'], data: many(3) }), {
-    code: 'UNEXPECTED',
-  })
+const unexpected = { name: 'UpsertManyError', code: 'UNEXPECTED' }
+
+test('an extension that discards rows is refused', async () => {
+  const client = changing((rows) => rows.slice(1))
+  await assert.rejects(client.product.upsertMany({ by: ['sku'], data: many(3) }), unexpected)
   assert.equal(await prisma.product.count(), 0)
+})
+
+test('a field that an extension adds is also updated', async () => {
+  await prisma.product.create({ data: { sku: 'a', stock: 5, name: 'old', note: 'old' } })
+  // `note` has no default, and `name` has one, which Prisma would write anyway.
+  const client = changing((rows) => rows.map((row) => ({ ...row, note: 'new', name: 'new' })))
+  await client.product.upsertMany({ by: ['sku'], data: [{ sku: 'a' }] })
+  const { name, note, stock } = await prisma.product.findFirstOrThrow()
+  assert.deepEqual({ name, note, stock }, { name: 'new', note: 'new', stock: 5 })
+})
+
+test('a field that an extension removes stays as it is', async () => {
+  const data = [
+    { sku: 'a', stock: -1 },
+    { sku: 'b', stock: 8 },
+  ]
+  const stocks = async () =>
+    (await prisma.product.findMany({ orderBy: { sku: 'asc' } })).map(({ stock }) => stock)
+  await prisma.product.createMany({ data: data.map((row) => ({ ...row, stock: 5 })) })
+  const all = changing((rows) => rows.map((row) => ({ ...row, stock: undefined })))
+  await all.product.upsertMany({ by: ['sku'], data })
+  assert.deepEqual(await stocks(), [5, 5])
+  // In only some rows, Prisma would write the default in them, and the update would copy it.
+  const some = changing((rows) =>
+    rows.map((row) => ({ ...row, stock: row.stock! < 0 ? undefined : row.stock })),
+  )
+  await assert.rejects(some.product.upsertMany({ by: ['sku'], data }), unexpected)
+  assert.deepEqual(await stocks(), [5, 5])
+})
+
+test('an extension can write to other tables during the call, also with upsertMany', async () => {
+  await prisma.product.create({ data: { sku: 'a', stock: 5 } })
+  const run = async (tx: Pick<typeof prisma, 'tag' | 'product'>, name: string) => {
+    const client = prisma.$extends({
+      query: {
+        product: {
+          async createMany({ args, query }) {
+            await tx.tag.createMany({ data: [{ name: `${name} 1` }] })
+            await tx.tag.upsertMany({ by: ['name'], data: [{ name: `${name} 1` }, { name }] })
+            return query(args)
+          },
+        },
+      },
+    })
+    return client
+  }
+  const outside = await run(prisma, 'outside')
+  await outside.product.upsertMany({ by: ['sku'], data: [{ sku: 'a', stock: 1 }] })
+  let tags: Pick<typeof prisma, 'tag' | 'product'> = prisma
+  const inside = await run(
+    {
+      get tag() {
+        return tags.tag
+      },
+      get product() {
+        return tags.product
+      },
+    },
+    'inside',
+  )
+  await inside.$transaction(async (tx) => {
+    tags = tx as never
+    await tx.product.upsertMany({ by: ['sku'], data: [{ sku: 'a', stock: 2 }] })
+  })
+  assert.equal((await prisma.product.findFirstOrThrow()).stock, 2)
+  assert.equal(await prisma.tag.count(), 4)
 })
 
 test('extensions from before and after see the rows, inside and outside of a transaction', async () => {

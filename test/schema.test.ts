@@ -82,6 +82,7 @@ test('types and @updatedAt', () => {
     isList: true,
     isUuid: false,
     isUpdatedAt: false,
+    isGenerated: false,
   })
   assert.equal(fields.get('id')!.isUuid, true)
   assert.equal(fields.get('updatedAt')!.isUpdatedAt, true)

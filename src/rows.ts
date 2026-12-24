@@ -3,12 +3,6 @@ import type { Field, Model } from './schema.ts'
 
 export type Row = Record<string, unknown>
 
-/** Rows that fill the same fields, so that one statement can write them. */
-export interface Group {
-  fields: string[]
-  rows: Row[]
-}
-
 /**
  * Checks everything that can be known without the database, and puts the rows in the order of
  * their keys: two calls that write the same rows then wait for each other instead of deadlocking.
@@ -17,11 +11,12 @@ export function prepareRows(
   model: Model,
   by: readonly string[],
   data: readonly unknown[],
-): Group[] {
+): Row[][] {
   const keyFields = by.map((name) => model.fields.get(name)!)
   const seen = new Map<string, number>()
   const keyed: { key: string; row: Row }[] = []
-  const groups = new Map<string, Group>()
+  /** Rows that fill the same fields, so that one statement can write them. */
+  const groups = new Map<string, Row[]>()
 
   // Not forEach, which would jump over the holes of a sparse array.
   for (let index = 0; index < data.length; index++) {
@@ -66,13 +61,23 @@ export function prepareRows(
 
   keyed.sort((a, b) => (a.key < b.key ? -1 : 1))
   for (const { row } of keyed) {
-    const fields = Object.keys(row).sort()
-    const shape = JSON.stringify(fields)
+    const shape = JSON.stringify(Object.keys(row).sort())
     const group = groups.get(shape)
-    if (group) group.rows.push(row)
-    else groups.set(shape, { fields, rows: [row] })
+    if (group) group.push(row)
+    else groups.set(shape, [row])
   }
   return [...groups.keys()].sort().map((shape) => groups.get(shape)!)
+}
+
+/** The fields that all the rows have, or undefined if they are not the same in every row. */
+export function sharedFields(rows: readonly unknown[]): string[] | undefined {
+  let shape: string | undefined
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) return undefined
+    const current = JSON.stringify(Object.keys(withoutUndefined(row as Row)).sort())
+    if (current !== (shape ??= current)) return undefined
+  }
+  return shape === undefined ? undefined : (JSON.parse(shape) as string[])
 }
 
 /** To Prisma, a field with undefined or `Prisma.skip` is the same as one that is not there. */
@@ -84,8 +89,13 @@ function withoutUndefined(row: Row): Row {
   return clean
 }
 
+/** A JSON value can have a property with this name too, but never a function in it. */
 function isSkip(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && 'ifUndefined' in value
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { ifUndefined?: unknown }).ifUndefined === 'function'
+  )
 }
 
 /**

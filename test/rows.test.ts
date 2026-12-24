@@ -86,7 +86,7 @@ test('the order depends only on the rows', () => {
   const expected = prepareRows(model, ['id'], rows)
   assert.deepEqual(prepareRows(model, ['id'], rows.toReversed()), expected)
   assert.deepEqual(
-    expected.map((group) => group.fields),
+    expected.map(([first]) => Object.keys(first!)),
     [['id', 'text'], ['id']],
   )
 })

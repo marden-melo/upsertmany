@@ -15,9 +15,17 @@ interface Connection {
 export class Job {
   /** The connection with the transaction of this call. No other one may write for it. */
   connection: Connection | undefined
+  /** The id of the interactive transaction that this call is a part of, if it is not its own. */
+  transaction: string | undefined
   /** The statement that opens the savepoint, inside a transaction that is not ours. */
   opening: string | undefined
-  target: Target | undefined
+  model: string | undefined
+  /** The table that the current rows go to. */
+  table: string | undefined
+  /** The last arguments of the current `createMany`, after every extension of the client. */
+  request: { args?: unknown } | undefined
+  /** What the statement for these arguments has to be. */
+  targetOf: ((args: unknown) => Target) | undefined
   created = 0
   updated = 0
   /** Keys as the database sees them. */
@@ -90,25 +98,20 @@ function intercept(connection: Connection) {
       if (!job) return connection.executeRaw(query)
       // Not equal, because Prisma can add a comment at the end.
       if (job.opening && query.sql.startsWith(job.opening)) job.connection = connection
-      if (!job.target || !insertsInto(query.sql, job.target.table)) {
+      if (!job.table || !insertsInto(query.sql, job.table)) {
         return connection.executeRaw(query)
       }
-      return upsert(connection, query, job, job.target)
+      return upsert(connection, query, job)
     },
     queryRaw: async (query: Query) => {
       const job = currentJob.getStore()
-      if (job?.target && insertsInto(query.sql, job.target.table)) throw unknownStatement(job)
+      if (job?.table && insertsInto(query.sql, job.table)) throw unknownStatement(job)
       return connection.queryRaw(query)
     },
   }
 }
 
-async function upsert(
-  connection: Connection,
-  query: Query,
-  job: Job,
-  target: Target,
-): Promise<number> {
+async function upsert(connection: Connection, query: Query, job: Job): Promise<number> {
   if (job.failure) throw job.failure
   if (connection !== job.connection) {
     throw fail(
@@ -117,6 +120,14 @@ async function upsert(
       'Prisma sent the rows outside of the transaction of upsertMany, so nothing was written. ' +
         'This happens when an extension runs each query in a transaction of its own',
     )
+  }
+  if (!job.request || !job.targetOf) throw unknownStatement(job)
+  let target: Target
+  try {
+    target = job.targetOf(job.request.args)
+  } catch (error) {
+    if (error instanceof UpsertManyError) job.failure = error
+    throw error
   }
   const sql = toUpsert(query.sql, target)
   if (sql === undefined) throw unknownStatement(job)
@@ -151,8 +162,9 @@ function unknownStatement(job: Job): UpsertManyError {
   return fail(
     job,
     'UNEXPECTED',
-    'Prisma wrote a statement that this version of upsertmany does not know, so nothing was ' +
-      'written. Please report it at https://github.com/marden-melo/upsertmany/issues with your ' +
+    'There was a statement for this table that upsertMany does not know, so nothing was written. ' +
+      'It can come from an extension that writes to the same table during the call. If you have ' +
+      'none, please report it at https://github.com/marden-melo/upsertmany/issues with your ' +
       'version of Prisma',
   )
 }

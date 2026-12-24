@@ -1,6 +1,6 @@
 import { currentJob, isWrapped, Job } from './adapter.ts'
 import { UpsertManyError } from './errors.ts'
-import { prepareRows, type Group, type Row } from './rows.ts'
+import { prepareRows, sharedFields, type Row } from './rows.ts'
 import { modelsOf, type Model } from './schema.ts'
 import type { Target } from './sql.ts'
 import type { UpsertManyKey, UpsertManyOptions, UpsertManyResult } from './types.ts'
@@ -46,6 +46,28 @@ interface Options {
 }
 
 /**
+ * Extensions can change the rows on their way to the database. Prisma keeps the arguments of a
+ * query in one object, which each extension updates, so at the end it has what will be written.
+ */
+const watchRows = {
+  query: {
+    $allModels: {
+      createMany(call: {
+        model: string
+        args: unknown
+        query: (args: unknown) => Promise<unknown>
+        __internalParams?: { args?: unknown }
+      }) {
+        const job = currentJob.getStore()
+        // Another extension can call createMany for something else in the middle of this one.
+        if (job && job.model === call.model) job.request ??= call.__internalParams
+        return call.query(call.args)
+      },
+    },
+  },
+}
+
+/**
  * The extension that adds `upsertMany` to every model. The adapter has to go through
  * `withUpsertMany`.
  *
@@ -55,6 +77,7 @@ interface Options {
  */
 export const upsertMany = {
   name: 'upsertmany',
+  ...(watchRows as object),
   model: {
     $allModels: {
       /**
@@ -113,7 +136,11 @@ async function run(delegate: Delegate, given: unknown): Promise<UpsertManyResult
     } else {
       const write = () =>
         writeGroups(model, options, groups, job, (args) => delegate.createMany(args))
-      await inTurn(current, () => withSavepoint(client, job, write))
+      const outer = currentJob.getStore()
+      job.transaction = current
+      // A call that an extension makes during another one: the other one waits for it.
+      const turn = outer?.transaction === current ? outer : current
+      await inTurn(turn, () => withSavepoint(client, job, write))
     }
   } catch (error) {
     throw job.failure ?? error
@@ -160,9 +187,12 @@ function checkOptions(model: Model, given: unknown): Options {
   if (unknown !== undefined) throw invalid(`upsertMany has no option called "${unknown}"`)
 
   if (!Array.isArray(data)) throw invalid('data has to be an array of rows')
-  const isKey = (key: string[]) =>
-    Array.isArray(by) && key.length === by.length && key.every((name) => by.includes(name))
-  if (!model.uniques.some(isKey)) {
+  // In the order of the schema, so that calls with another order lock the rows in the same one.
+  const key = model.uniques.find(
+    (key) =>
+      Array.isArray(by) && key.length === by.length && key.every((name) => by.includes(name)),
+  )
+  if (!key) {
     const keys = model.uniques.map((key) => `[${key.map((name) => `'${name}'`).join(', ')}]`)
     throw invalid(
       `by has to be a unique key of ${model.name}` +
@@ -176,7 +206,7 @@ function checkOptions(model: Model, given: unknown): Options {
     }
   }
   return {
-    by: by as string[],
+    by: key,
     data,
     createOnly: createOnly as string[],
     timeout: milliseconds('timeout', timeout),
@@ -193,17 +223,20 @@ function checkOptions(model: Model, given: unknown): Options {
 async function writeGroups(
   model: Model,
   options: Options,
-  groups: Group[],
+  groups: Row[][],
   job: Job,
   createMany: (args: Parameters<Delegate['createMany']>[0]) => Promise<unknown>,
 ): Promise<void> {
   // Besides what the rows bring, Prisma writes the defaults that it creates, such as a uuid.
   const size = Math.min(ROWS_PER_STATEMENT, Math.floor(VALUES_PER_STATEMENT / model.fields.size))
   let expected = 0
-  for (const { fields, rows } of groups) {
-    job.target = targetOf(model, options, fields)
+  job.model = model.name
+  job.table = model.table
+  job.targetOf = (args) => targetOf(model, options, args)
+  for (const rows of groups) {
     for (let start = 0; start < rows.length; start += size) {
       const data = rows.slice(start, start + size)
+      job.request = undefined
       await currentJob.run(job, async () => {
         await createMany({ data, skipDuplicates: true })
       })
@@ -220,7 +253,16 @@ async function writeGroups(
 }
 
 /** Only what the rows bring is updated, and never the key or the primary key. */
-function targetOf(model: Model, { by, createOnly }: Options, fields: string[]): Target {
+function targetOf(model: Model, { by, createOnly }: Options, args: unknown): Target {
+  const data = (args as { data?: unknown } | undefined)?.data
+  const fields = sharedFields(Array.isArray(data) ? data : [data])
+  if (!fields) {
+    throw new UpsertManyError(
+      'UNEXPECTED',
+      'An extension of Prisma added or removed fields in only some of the rows, so nothing was ' +
+        'written. In a call to createMany, it has to do the same with all of them',
+    )
+  }
   const kept = new Set([...by, ...createOnly, ...model.primaryKey])
   const update = fields.filter((name) => !kept.has(name))
   for (const { name, isUpdatedAt } of model.fields.values()) {
@@ -229,14 +271,16 @@ function targetOf(model: Model, { by, createOnly }: Options, fields: string[]): 
   // To write a column of a unique key, even with the same value, takes a lock that waits for every
   // transaction that is creating a row with a foreign key to this one.
   const unique = new Set(model.uniques.flat())
-  const unchanged = [...model.fields.keys()].find((name) => !unique.has(name)) ?? by[0]!
+  const unchanged = [...model.fields.values()].find(
+    ({ name, isGenerated }) => !unique.has(name) && !isGenerated,
+  )
   const column = (name: string) => model.fields.get(name)!.column
   return {
     schema: model.schema,
     table: model.table,
     key: by.map(column),
     update: update.map(column),
-    unchanged: column(unchanged),
+    unchanged: unchanged?.column ?? column(by[0]!),
   }
 }
 
@@ -252,10 +296,10 @@ function transactionOf(client: Client): string | undefined {
   return id ?? scope?.txId
 }
 
-const lastOf = new Map<string, Promise<unknown>>()
+const lastOf = new Map<string | Job, Promise<unknown>>()
 
 /** Savepoints of the same transaction cannot overlap. */
-async function inTurn(transaction: string, work: () => Promise<void>): Promise<void> {
+async function inTurn(transaction: string | Job, work: () => Promise<void>): Promise<void> {
   const previous = lastOf.get(transaction) ?? Promise.resolve()
   const mine = previous.then(work, work)
   lastOf.set(transaction, mine)

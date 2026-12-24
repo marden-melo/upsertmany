@@ -52,7 +52,10 @@ export interface UpsertManyOptions<T, By extends UpsertManyKey<T>> {
   data: readonly KeyRequired<UpsertManyRow<T>, By[number]>[]
   /** Fields that are written when the row is created, and that an existing row keeps. */
   createOnly?: readonly Exclude<keyof UpsertManyRow<T>, By[number]>[]
-  /** The longest that the whole call can take, in milliseconds. There is no limit by default. */
+  /**
+   * How long the transaction can take, in milliseconds. It is checked between statements, so it
+   * does not interrupt one that is waiting for a lock. There is no limit by default.
+   */
   timeout?: number
   /** How long to wait for a free connection, in milliseconds. There is no limit by default. */
   maxWait?: number

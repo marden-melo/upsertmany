@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test'
 import { skip } from '@prisma/client/runtime/client'
 import { UpsertManyError } from '../src/index.ts'
 import { createClient, createDatabase } from './helpers.ts'
+import { randomRow } from './random-row.ts'
 import { Prisma } from './generated/client/client.ts'
 
 const { url, sql } = await createDatabase('behavior')
@@ -336,4 +337,13 @@ test('Prisma.skip is the same as undefined', async () => {
   assert.deepEqual(await products(), [
     { sku: 'a', name: 'none } " // @@map(', stock: 5, note: 'x' },
   ])
+})
+
+test('a JSON value that looks like Prisma.skip is still a value', async () => {
+  const [row] = [randomRow(1, 1)]
+  const upsert = (jsonN: object) =>
+    prisma.subject.upsertMany({ by: ['tenant', 'code'], data: [{ ...row!, jsonN }] })
+  await upsert({ old: 1 })
+  await upsert({ ifUndefined: 'x' })
+  assert.deepEqual((await prisma.subject.findFirstOrThrow()).jsonN, { ifUndefined: 'x' })
 })

@@ -11,7 +11,7 @@ export type { UpsertManyKey, UpsertManyOptions, UpsertManyResult, UpsertManyRow 
 
 /** What one statement can take. Prisma would split a longer one and send the parts together. */
 const VALUES_PER_STATEMENT = 32766
-const ROWS_PER_STATEMENT = 5000
+const ROWS_PER_STATEMENT = 1000
 /** The longest that a timer of Node.js can wait, almost 25 days. */
 const NO_LIMIT = 2 ** 31 - 1
 

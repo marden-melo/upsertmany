@@ -1,0 +1,34 @@
+name: Something is wrong
+description: upsertMany wrote something wrong, failed when it should not, or the types are off
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the call and the whole error. Replace private values.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: model
+    attributes:
+      label: The model in the Prisma schema
+      render: prisma
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: If a value is wrong, show what `upsert` writes for the same row
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: upsertmany, Prisma, the driver adapter, PostgreSQL and Node.js
+      placeholder: upsertmany 0.1.0, Prisma 7.10.1, @prisma/adapter-pg 7.10.1, PostgreSQL 17, Node.js 24
+    validations:
+      required: true

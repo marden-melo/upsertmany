@@ -1,0 +1,14 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  id    Int    @id @default(autoincrement())
+  sku   String @unique
+  stock Int    @default(0)
+}

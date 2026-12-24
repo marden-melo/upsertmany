@@ -1,0 +1,195 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated/client"
+  importFileExtension = "ts"
+}
+
+generator js {
+  provider = "prisma-client-js"
+  output   = "./generated/js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "warehouse"]
+}
+
+enum Status {
+  ACTIVE
+  PAUSED @map("on-hold")
+
+  @@map("status_enum")
+  @@schema("public")
+}
+
+/// The same table twice: one gets upsertMany, and the other gets the upsert of Prisma.
+model Subject {
+  id        String     @id @default(uuid()) @map("everything_id") @db.Uuid
+  tenant    Int        @map("tenant_id")
+  code      String     @map("sku code")
+  order     Int        @default(7)
+  text      String
+  textN     String?
+  varchar   String     @db.VarChar(40)
+  char      String     @db.Char(6)
+  bool      Boolean
+  boolN     Boolean?
+  small     Int        @db.SmallInt
+  int       Int
+  big       BigInt
+  bigN      BigInt?
+  float     Float
+  real      Float      @db.Real
+  dec       Decimal    @db.Decimal(30, 10)
+  decN      Decimal?
+  money     Decimal    @db.Money
+  ts        DateTime
+  tsN       DateTime?
+  tstz      DateTime   @db.Timestamptz(6)
+  ts0       DateTime   @db.Timestamp(0)
+  date      DateTime   @db.Date
+  time      DateTime   @db.Time(3)
+  json      Json
+  jsonN     Json?
+  jsonText  Json       @db.Json
+  bytes     Bytes
+  bytesN    Bytes?
+  status    Status     @default(ACTIVE)
+  statusN   Status?
+  uuid      String     @db.Uuid
+  inet      String     @db.Inet
+  xml       String?    @db.Xml
+  tags      String[]
+  ints      Int[]
+  bigs      BigInt[]
+  floats    Float[]
+  bools     Boolean[]
+  decs      Decimal[]
+  dates     DateTime[]
+  jsons     Json[]
+  statuses  Status[]
+  blobs     Bytes[]
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@unique([tenant, code])
+  @@map("sub-Ject")
+  @@schema("public")
+}
+
+model Reference {
+  id        String     @id @default(uuid()) @map("everything_id") @db.Uuid
+  tenant    Int        @map("tenant_id")
+  code      String     @map("sku code")
+  order     Int        @default(7)
+  text      String
+  textN     String?
+  varchar   String     @db.VarChar(40)
+  char      String     @db.Char(6)
+  bool      Boolean
+  boolN     Boolean?
+  small     Int        @db.SmallInt
+  int       Int
+  big       BigInt
+  bigN      BigInt?
+  float     Float
+  real      Float      @db.Real
+  dec       Decimal    @db.Decimal(30, 10)
+  decN      Decimal?
+  money     Decimal    @db.Money
+  ts        DateTime
+  tsN       DateTime?
+  tstz      DateTime   @db.Timestamptz(6)
+  ts0       DateTime   @db.Timestamp(0)
+  date      DateTime   @db.Date
+  time      DateTime   @db.Time(3)
+  json      Json
+  jsonN     Json?
+  jsonText  Json       @db.Json
+  bytes     Bytes
+  bytesN    Bytes?
+  status    Status     @default(ACTIVE)
+  statusN   Status?
+  uuid      String     @db.Uuid
+  inet      String     @db.Inet
+  xml       String?    @db.Xml
+  tags      String[]
+  ints      Int[]
+  bigs      BigInt[]
+  floats    Float[]
+  bools     Boolean[]
+  decs      Decimal[]
+  dates     DateTime[]
+  jsons     Json[]
+  statuses  Status[]
+  blobs     Bytes[]
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@unique([tenant, code])
+  @@map("reference")
+  @@schema("public")
+}
+
+model Shop {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+
+  @@schema("public")
+}
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  sku       String   @unique @map("sku_code") // { not the end }
+  region    String?
+  ref       Int?
+  name      String   @default("none } \" // @@map(")
+  stock     Int      @default(0)
+  note      String?
+  shop      Shop?    @relation(fields: [shopId], references: [id])
+  shopId    Int?     @map("shop_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([region, ref])
+  @@index([name])
+  @@map("products")
+  @@schema("public")
+}
+
+/// Nothing to update: the key is all there is.
+model Tag {
+  name String @id
+
+  @@schema("public")
+}
+
+/// Keys of the other types, one unique index for each.
+model Keys {
+  id      Int       @id
+  uuid    String?   @unique @db.Uuid
+  big     BigInt?   @unique
+  decimal Decimal?  @unique
+  moment  DateTime? @unique
+  day     DateTime? @unique @db.Date
+  bytes   Bytes?    @unique
+  status  Status?   @unique
+  double  Float?    @unique
+  email   String?   @unique @db.Citext
+  list    Int[]
+  value   Int       @default(0)
+
+  @@schema("public")
+}
+
+/// Has the same table name as a table of the other schema.
+model StockItem {
+  shop   Int
+  shelf  String
+  amount Int
+
+  @@id([shop, shelf], name: "place")
+  @@map("products")
+  @@schema("warehouse")
+}

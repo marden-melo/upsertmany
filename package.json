@@ -1,0 +1,68 @@
+{
+  "name": "upsertmany",
+  "version": "0.1.0",
+  "description": "A typed upsertMany for Prisma 7 and PostgreSQL: one statement per batch, all or nothing.",
+  "keywords": [
+    "prisma",
+    "prisma-extension",
+    "upsert",
+    "upsertmany",
+    "bulk",
+    "on-conflict",
+    "postgresql",
+    "postgres"
+  ],
+  "homepage": "https://github.com/marden-melo/upsertmany#readme",
+  "bugs": "https://github.com/marden-melo/upsertmany/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marden-melo/upsertmany.git"
+  },
+  "license": "MIT",
+  "author": "Marden Melo (https://github.com/marden-melo)",
+  "funding": [
+    "https://github.com/sponsors/marden-melo",
+    "https://link.mercadopago.com.br/hangup"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "^20.19 || ^22.12 || >=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "generate": "prisma generate --config test/prisma.config.ts && prisma migrate diff --config test/prisma.config.ts --from-empty --to-schema test/schema.prisma --script --output test/generated/schema.sql",
+    "typecheck": "tsc",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test --test-timeout=60000 \"test/*.test.ts\"",
+    "check": "pnpm run generate && pnpm run typecheck && pnpm run lint && pnpm run test",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "@prisma/client": "^7.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.17.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.3",
+    "prisma": "7.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

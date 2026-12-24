@@ -265,3 +265,27 @@ test('extensions from before and after see the rows, inside and outside of a tra
     await extended.$disconnect()
   }
 })
+
+test('the comments that Prisma can add to each statement', async () => {
+  const adapter = withUpsertMany(new PrismaPg({ connectionString: url }))
+  const comments = [() => ({ route: "/a*b/'c'" })]
+  const base = new PrismaClient({ adapter, comments, log: [{ emit: 'event', level: 'query' }] })
+  const statements: string[] = []
+  base.$on('query', ({ query }) => statements.push(query))
+  const commented = base.$extends(upsertMany)
+  try {
+    await commented.product.upsertMany({ by: ['sku'], data: many(2) })
+    const again = await commented.$transaction((tx) =>
+      tx.product.upsertMany({ by: ['sku'], data: many(3) }),
+    )
+    assert.deepEqual(again, { count: 3, created: 1, updated: 2 })
+    const inserts = statements.filter((sql) => sql.startsWith('INSERT'))
+    assert.equal(inserts.length, 2)
+    assert.ok(
+      inserts.every((sql) => sql.endsWith('*/')),
+      'the comments have to be there',
+    )
+  } finally {
+    await base.$disconnect()
+  }
+})

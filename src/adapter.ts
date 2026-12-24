@@ -15,7 +15,7 @@ interface Connection {
 export class Job {
   /** The connection with the transaction of this call. No other one may write for it. */
   connection: Connection | undefined
-  /** The statement that opens the transaction or the savepoint, when it is not a BEGIN. */
+  /** The statement that opens the savepoint, inside a transaction that is not ours. */
   opening: string | undefined
   target: Target | undefined
   created = 0
@@ -88,7 +88,8 @@ function intercept(connection: Connection) {
     executeRaw: async (query: Query): Promise<number> => {
       const job = currentJob.getStore()
       if (!job) return connection.executeRaw(query)
-      if (query.sql === job.opening) job.connection = connection
+      // Not equal, because Prisma can add a comment at the end.
+      if (job.opening && query.sql.startsWith(job.opening)) job.connection = connection
       if (!job.target || !insertsInto(query.sql, job.target.table)) {
         return connection.executeRaw(query)
       }

@@ -118,8 +118,13 @@ function isPartial(args: string): boolean {
 
 /** `[a, b(sort: Desc)]` is a and b. */
 function fieldList(args: string): string[] {
-  const start = args.indexOf('[')
-  const list = bodyFrom(args, start + 1).replace(/\([^)]*\)/g, '')
+  let list = bodyFrom(args, args.indexOf('[') + 1)
+  // From the inside out, because there can be parentheses inside parentheses.
+  while (list.includes('(')) {
+    const shorter = list.replace(/\([^()]*\)/g, '')
+    if (shorter === list) break
+    list = shorter
+  }
   return list
     .split(',')
     .map((name) => name.trim())

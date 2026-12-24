@@ -270,7 +270,7 @@ let savepoints = 0
 
 /** Someone who catches the error can go on with the transaction, without half of the rows. */
 async function withSavepoint(client: Client, job: Job, write: () => Promise<void>): Promise<void> {
-  const name = `upsertmany_${++savepoints}`
+  const name = `"upsertmany_${++savepoints}"`
   job.opening = `SAVEPOINT ${name}`
   await currentJob.run(job, async () => {
     await client.$executeRawUnsafe(job.opening!)

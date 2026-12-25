@@ -84,6 +84,16 @@ test('keeps the primary key and the creation date, and moves @updatedAt', async 
   assert.ok(last.updatedAt > after.updatedAt)
 })
 
+test('an @updatedAt that Prisma ignores stays as it is', async () => {
+  const upsert = (city: string) =>
+    prisma.shop.upsertMany({ by: ['name'], data: [{ name: 'a', city }] })
+  await upsert('x')
+  await sql(`UPDATE "Shop" SET "seenAt" = '2020-01-01'`)
+  assert.deepEqual(await upsert('y'), { count: 1, created: 0, updated: 1 })
+  const shops = await prisma.$queryRaw`SELECT city, "seenAt"::text AS seen FROM "Shop"`
+  assert.deepEqual(shops, [{ city: 'y', seen: '2020-01-01 00:00:00' }])
+})
+
 test('createOnly is written once', async () => {
   const old = new Date('2020-01-01')
   const upsert = (createdAt: Date, note: string) =>

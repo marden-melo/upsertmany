@@ -341,6 +341,25 @@ test('an extension can write to other tables during the call, also with upsertMa
   }
 })
 
+test('an extension can read the same table during the call', async () => {
+  const counts: unknown[] = []
+  const client = prisma.$extends({
+    query: {
+      product: {
+        async createMany({ args, query }) {
+          counts.push(
+            await prisma.$queryRaw`WITH x AS (SELECT * FROM "products") SELECT count(*)::int FROM x`,
+          )
+          return query(args)
+        },
+      },
+    },
+  })
+  await client.product.upsertMany({ by: ['sku'], data: many(2) })
+  await client.product.upsertMany({ by: ['sku'], data: many(2) })
+  assert.deepEqual(counts, [[{ count: 0 }], [{ count: 2 }]])
+})
+
 test('extensions from before and after see the rows, inside and outside of a transaction', async () => {
   const seen: string[] = []
   const mark = (name: string) => ({

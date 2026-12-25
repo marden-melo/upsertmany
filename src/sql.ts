@@ -19,9 +19,15 @@ const TAIL = /\) ON CONFLICT DO NOTHING(\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/)?\s*)$/
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`
 const unquote = (name: string) => name.slice(1, -1).replaceAll('""', '"')
 
-/** Whether the statement writes to the table, in any way that Prisma may write it. */
+/**
+ * Whether the statement writes to the table, in any way that Prisma may write it. One that starts
+ * with WITH can also only read, and then it has none of the words that insert.
+ */
 export function insertsInto(sql: string, table: string): boolean {
-  return /^\s*(?:WITH|INSERT|MERGE|COPY)\b/i.test(sql) && sql.includes(quote(table))
+  return (
+    /^\s*(?:INSERT|MERGE|COPY|WITH\b[^]*\b(?:INSERT|MERGE))\b/i.test(sql) &&
+    sql.includes(quote(table))
+  )
 }
 
 /**

@@ -94,7 +94,10 @@ function parseModel(
       type,
       isList: modifier === '[]',
       isUuid: attribute(attributes, '@db.Uuid') !== undefined,
-      isUpdatedAt: attribute(attributes, '@updatedAt') !== undefined,
+      // Prisma does not write a field with @ignore, not even this one.
+      isUpdatedAt:
+        attribute(attributes, '@updatedAt') !== undefined &&
+        attribute(attributes, '@ignore') === undefined,
       isGenerated: /\bdbgenerated\b/.test(attribute(attributes, '@default') ?? ''),
     })
     if (attribute(attributes, '@id') !== undefined) model.primaryKey = [field]

@@ -179,12 +179,24 @@ function sameKey(job: Job, cause?: unknown): UpsertManyError {
   )
 }
 
-/** The errors of PostgreSQL that have a clear reason here. */
+interface DatabaseError {
+  code?: unknown
+  message?: unknown
+  originalCode?: unknown
+  originalMessage?: unknown
+}
+
+/**
+ * The errors of PostgreSQL that have a clear reason here. A trigger can fail with the same codes,
+ * so the message counts too: PostgreSQL translates it, but not the names of SQL in it.
+ */
 function explain(error: unknown, job: Job, target: Target): UpsertManyError | undefined {
-  const cause = (error as { cause?: { code?: unknown; originalCode?: unknown } } | null)?.cause
+  const cause = (error as { cause?: DatabaseError } | null)?.cause
   const code = cause?.originalCode ?? cause?.code
-  if (code === '21000') return sameKey(job, error)
-  if (code === '42P10') {
+  const message = String(cause?.originalMessage ?? cause?.message)
+  const aboutConflict = message.includes('ON CONFLICT')
+  if (code === '21000' && aboutConflict) return sameKey(job, error)
+  if (code === '42P10' && aboutConflict) {
     return fail(
       job,
       'NO_UNIQUE_INDEX',
@@ -193,11 +205,12 @@ function explain(error: unknown, job: Job, target: Target): UpsertManyError | un
       error,
     )
   }
-  if (code === '0A000') {
+  // In a table with partitions, there is no xmax to read, and the message does not say why.
+  if (code === '0A000' && (aboutConflict || message.includes('system column'))) {
     return fail(
       job,
       'UNSUPPORTED_TABLE',
-      `upsertMany does not work with the table "${target.table}". Tables with partitions are not supported`,
+      `upsertMany does not work with the table "${target.table}". Tables with partitions or rules are not supported`,
       error,
     )
   }

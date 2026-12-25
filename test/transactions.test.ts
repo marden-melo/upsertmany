@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { beforeEach, test } from 'node:test'
+import { after, beforeEach, test } from 'node:test'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { upsertMany, UpsertManyError, withUpsertMany } from '../src/index.ts'
 import { createClient, createDatabase, many } from './helpers.ts'
@@ -181,6 +181,28 @@ test('a client that was not set up is refused, before writing', async () => {
   )
   const wrapped = withUpsertMany(adapter)
   assert.equal(withUpsertMany(wrapped), wrapped)
+})
+
+test('an adapter without transactions is refused, before writing', async () => {
+  // What PrismaNeonHttp of @prisma/adapter-neon does. `connect` is the same for both.
+  const http = (message: string) => {
+    const adapter = new PrismaPg({ connectionString: url })
+    const connect = adapter.connect.bind(adapter)
+    adapter.connect = async () =>
+      Object.assign(await connect(), { startTransaction: () => Promise.reject(new Error(message)) })
+    const client = new PrismaClient({ adapter: withUpsertMany(adapter) })
+    after(() => client.$disconnect())
+    return client.$extends(upsertMany).product.upsertMany({ by: ['sku'], data: many(1) })
+  }
+  await assert.rejects(http('Transactions are not supported in HTTP mode'), {
+    name: 'UpsertManyError',
+    code: 'SETUP',
+    message: /PrismaNeon, and not PrismaNeonHttp/,
+  })
+  await assert.rejects(http('timeout exceeded when trying to connect'), {
+    message: /timeout exceeded/,
+  })
+  assert.equal(await prisma.product.count(), 0)
 })
 
 test('an extension that runs each query in its own transaction is refused', async () => {

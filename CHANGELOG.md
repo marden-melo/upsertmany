@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- An error of a trigger is no longer reported as `DUPLICATE_KEY`, `NO_UNIQUE_INDEX` or `UNSUPPORTED_TABLE` because of its code.
+- A model with a field that has both `@updatedAt` and `@ignore` works. Every call failed.
+- An adapter without transactions, such as `PrismaNeonHttp`, gives the error `SETUP`, which says what to use instead.
+- An extension can read the same table during the call with a query that starts with `WITH`.
+- Tested behind PgBouncer in transaction mode.
+
 ## 0.1.0
 
 First version.

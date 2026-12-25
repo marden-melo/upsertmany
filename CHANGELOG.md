@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - An error of a trigger is no longer reported as `DUPLICATE_KEY`, `NO_UNIQUE_INDEX` or `UNSUPPORTED_TABLE` because of its code.
 - A model with a field that has both `@updatedAt` and `@ignore` works. Every call failed.

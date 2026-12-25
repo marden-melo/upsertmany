@@ -26,6 +26,8 @@ O Prisma tem `createMany` e `updateMany`, mas [não tem `upsertMany`](https://gi
 npm install prisma-extension-upsertmany
 ```
 
+Ele precisa do Prisma 7. `npm install prisma` agora traz o Prisma 8, que [não é suportado](#testado-com), então peça a versão: `npm install -D prisma@7` e `npm install @prisma/client@7 @prisma/adapter-pg@7`.
+
 Você já tem um cliente com um adaptador. Passe o adaptador por `withUpsertMany` e acrescente a extensão:
 
 ```ts
@@ -132,6 +134,8 @@ São medianas de 5 rodadas, cada uma num processo novo, em 24 de dezembro de 202
 - Prisma 7.0.1, 7.3.0, 7.8.0, 7.9.1 e 7.10.1, com `@prisma/adapter-pg` e PostgreSQL 17.
 - PostgreSQL 14, 15, 16, 17 e 18, com Prisma 7.10.1.
 - Os dois geradores: `prisma-client` em todos esses, e `prisma-client-js` com Prisma 7.10.1.
+- PgBouncer em modo de transação, com Prisma 7.10.1 e PostgreSQL 17.
+- `PrismaNeon`, do `@prisma/adapter-neon` 7.10.1, mas só com um PostgreSQL 17 local atrás de um proxy WebSocket, e fora do CI. Ninguém nos contou ainda como ele se sai [com um banco no Neon](https://github.com/marden-melo/upsertmany/issues/1). O `PrismaNeonHttp` não tem como funcionar, porque não tem transações.
 
 O teste principal grava linhas sorteadas com 45 colunas, de todos os tipos que o Prisma tem para PostgreSQL, uma vez com `upsertMany` e outra com o `upsert` do Prisma, linha por linha, e compara cada coluna das duas tabelas. Outros derrubam a conexão no meio, gravam as mesmas linhas em oito chamadas ao mesmo tempo e põem gatilhos e travas no caminho.
 
@@ -145,13 +149,13 @@ O teste principal grava linhas sorteadas com 45 colunas, de todos os tipos que o
 
 ## Limites
 
-- Só PostgreSQL, e só com um adaptador (driver adapter). O testado é o `@prisma/adapter-pg`.
+- Só PostgreSQL, e só com um adaptador (driver adapter). O testado no CI é o `@prisma/adapter-pg`.
 - Ele depende de como o Prisma funciona por dentro, e isso pode mudar em qualquer versão. Por isso ele confere cada comando e para quando não o reconhece. Teste antes de atualizar o Prisma.
-- Duas chamadas para as mesmas linhas ainda podem entrar em deadlock se usarem chaves diferentes no `by`, ou se tiverem linhas com campos diferentes, que vão em comandos separados. O PostgreSQL interrompe uma delas, o Prisma dá o erro `P2034`, nada daquela chamada permanece, e você pode repeti-la.
+- Duas chamadas para as mesmas linhas ainda podem entrar em deadlock se usarem chaves diferentes no `by`, ou se tiverem linhas com campos diferentes, que vão em comandos separados, ou se escreverem a mesma chave de jeitos diferentes, como com maiúsculas e minúsculas numa coluna `citext`. Chamadas para linhas diferentes também podem, se usarem os mesmos valores em outra chave única. O PostgreSQL interrompe uma delas, o Prisma dá o erro `P2034`, nada daquela chamada permanece, e você pode repeti-la.
 - `prisma.$transaction([...])`, com uma lista, não aceita `upsertMany`. Use a forma com função.
 - Numa transação interativa, vale o limite de tempo dela, e o do Prisma é de 5 segundos por padrão. Espere o `upsertMany` terminar antes de começar outras consultas na mesma transação: se ele falhar, o que rodou ao mesmo tempo pode ser desfeito junto.
 - Extensões que rodam cada consulta numa transação própria, como algumas de segurança por linha (RLS), são recusadas. Extensões com `query` veem um `createMany`, e não um `upsertMany`. Elas podem mudar as linhas, mas têm de acrescentar ou tirar os mesmos campos em todas.
-- Tabelas particionadas, chaves únicas com condição (`where`) e relações dentro de `data` não são suportadas.
+- Tabelas particionadas ou com regras (`RULE`), chaves únicas com condição (`where`) e relações dentro de `data` não são suportadas.
 - Com `@default(autoincrement())`, o PostgreSQL gasta um número mesmo nas linhas atualizadas, como em qualquer upsert, e a sequência fica com buracos.
 - É um módulo ES. Apps em CommonJS podem usar `require` nas versões do Node.js que o Prisma 7 aceita: 20.19, 22.12, 24 ou mais novas de cada linha. Nas primeiras da linha 22, o Node.js avisa que isso é experimental.
 

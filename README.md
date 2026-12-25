@@ -26,6 +26,8 @@ Prisma has `createMany` and `updateMany`, but [no `upsertMany`](https://github.c
 npm install prisma-extension-upsertmany
 ```
 
+It needs Prisma 7. `npm install prisma` now brings Prisma 8, which is [not supported](#tested-with), so ask for the version: `npm install -D prisma@7`, and `npm install @prisma/client@7 @prisma/adapter-pg@7`.
+
 You already have a client with an adapter. Put `withUpsertMany` around the adapter, and add the extension:
 
 ```ts
@@ -132,6 +134,8 @@ Medians of 5 runs, each in a new process, on December 24, 2026, with Prisma 7.10
 - Prisma 7.0.1, 7.3.0, 7.8.0, 7.9.1 and 7.10.1, with `@prisma/adapter-pg` and PostgreSQL 17.
 - PostgreSQL 14, 15, 16, 17 and 18, with Prisma 7.10.1.
 - Both generators: `prisma-client` in all of these, and `prisma-client-js` with Prisma 7.10.1.
+- PgBouncer in transaction mode, with Prisma 7.10.1 and PostgreSQL 17.
+- `PrismaNeon` of `@prisma/adapter-neon` 7.10.1, but only with a local PostgreSQL 17 behind a WebSocket proxy, and not in CI. Nobody has told us yet how it goes [with a database at Neon](https://github.com/marden-melo/upsertmany/issues/1). `PrismaNeonHttp` can't work, because it has no transactions.
 
 The main test writes random rows with 45 columns of every type that Prisma has for PostgreSQL, once with `upsertMany` and once with the `upsert` of Prisma, row by row, and compares each column of the two tables. Others stop the connection halfway, write the same rows from eight calls at the same time, and put triggers and locks in the way.
 
@@ -145,13 +149,13 @@ The main test writes random rows with 45 columns of every type that Prisma has f
 
 ## Limits
 
-- Only PostgreSQL, and only with a driver adapter. `@prisma/adapter-pg` is the one that is tested.
+- Only PostgreSQL, and only with a driver adapter. `@prisma/adapter-pg` is the one that CI tests.
 - It depends on how Prisma works inside, which can change in any version. That is why it checks each statement and stops when it does not know it. Test before you update Prisma.
-- Two calls for the same rows can still deadlock if they use different keys in `by`, or if they have rows with different fields, which go in different statements. PostgreSQL then stops one of them, Prisma gives the error `P2034`, nothing of that call stays, and you can run it again.
+- Two calls for the same rows can still deadlock if they use different keys in `by`, or if they have rows with different fields, which go in different statements, or if they write the same key in different ways, such as with upper and lower case in a `citext` column. So can calls for different rows, if they use the same values in another unique key. PostgreSQL then stops one of them, Prisma gives the error `P2034`, nothing of that call stays, and you can run it again.
 - `prisma.$transaction([...])`, with an array, does not accept `upsertMany`. Use the one with a function.
 - In an interactive transaction, the time limit of that transaction is what counts, and the one of Prisma is 5 seconds by default. Wait for `upsertMany` before starting other queries in the same transaction: if it fails, what ran at the same time can be undone with it.
 - Extensions that run each query in a transaction of its own, which some do for row-level security, are refused. Extensions with `query` see a `createMany`, and not an `upsertMany`. They can change the rows, but have to add or remove the same fields in all of them.
-- Tables with partitions, unique keys with a condition (`where`) and relations inside `data` are not supported.
+- Tables with partitions or rules, unique keys with a condition (`where`) and relations inside `data` are not supported.
 - With `@default(autoincrement())`, PostgreSQL takes a number even for the rows that are updated, as in any upsert, so there will be gaps.
 - It is an ES module. CommonJS apps can `require` it in the versions of Node.js that Prisma 7 accepts: 20.19, 22.12, 24 or newer ones of each line. On the first ones of the 22 line, Node.js prints a warning that this is experimental.
 

@@ -68,8 +68,13 @@ export function withUpsertMany<A extends { provider: string; connect(): Promise<
       return override(connection, {
         ...intercept(connection),
         startTransaction: async (...args: unknown[]) => {
-          const transaction = await connection.startTransaction(...args)
           const job = currentJob.getStore()
+          let transaction: Connection
+          try {
+            transaction = await connection.startTransaction(...args)
+          } catch (error) {
+            throw (job && noTransactions(error, job)) ?? error
+          }
           if (job && !job.opening) job.connection ??= transaction
           return override(transaction, intercept(transaction))
         },
@@ -176,6 +181,23 @@ function sameKey(job: Job, cause?: unknown): UpsertManyError {
     'To the database, two of the rows have the same key, even if they are written in different ' +
       'ways, such as with upper and lower case in a citext column',
     cause,
+  )
+}
+
+/**
+ * Adapters over HTTP have no transactions, and only say so when one starts: until then, they look
+ * the same as the others. An error of the connection is not this one.
+ */
+function noTransactions(error: unknown, job: Job): UpsertManyError | undefined {
+  if (!(error instanceof Error && /\btransactions are not supported\b/i.test(error.message))) {
+    return undefined
+  }
+  return fail(
+    job,
+    'SETUP',
+    'upsertMany needs a transaction, and this driver adapter has none, as the ones that work over ' +
+      'HTTP. With @prisma/adapter-neon, use PrismaNeon, and not PrismaNeonHttp',
+    error,
   )
 }
 

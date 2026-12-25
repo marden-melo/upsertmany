@@ -20,6 +20,14 @@ pnpm run check
 
 `pnpm run check` generates the Prisma clients and runs the types, the lint and the tests, the same as CI. After that, `pnpm run test` is enough until `test/schema.prisma` changes.
 
+To test behind PgBouncer in transaction mode, publish its port too when you create the PostgreSQL container, with `-p 127.0.0.1:56439:6432`, and then:
+
+```sh
+docker run -d --name upsertmany-pgbouncer --network container:upsertmany-pg -v "$PWD/test/pgbouncer.ini:/pgbouncer.ini:ro" \
+  alpine:3.23 sh -c 'apk add --no-cache pgbouncer && exec pgbouncer /pgbouncer.ini'
+TEST_POOLER_URL=postgresql://postgres:postgres@127.0.0.1:56439/postgres pnpm run test
+```
+
 To test with another version of Prisma:
 
 ```sh

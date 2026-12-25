@@ -29,7 +29,10 @@ export async function createDatabase(name: string): Promise<{ url: string; sql: 
   const schema = await readFile(new URL('generated/schema.sql', import.meta.url), 'utf8')
   await command(url.href, `CREATE EXTENSION citext; ${schema}`)
   after(() => command(server!, `DROP DATABASE "${database}" WITH (FORCE)`))
-  return { url: url.href, sql: (text) => command(url.href, text) }
+  const direct = url.href
+  // The clients can go through a pooler, but not what prepares the database.
+  if (process.env.TEST_POOLER_URL) url.host = new URL(process.env.TEST_POOLER_URL).host
+  return { url: url.href, sql: (text) => command(direct, text) }
 }
 
 export type Sql = (text: string) => Promise<void>

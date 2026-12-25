@@ -62,6 +62,40 @@ jobs:
         run: pnpm run typecheck
       - run: pnpm run test
 
+  pgbouncer:
+    name: PgBouncer in transaction mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres" --health-interval 2s
+          --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      TEST_POOLER_URL: postgresql://postgres:postgres@127.0.0.1:6432/postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run generate
+      - name: Start PgBouncer
+        run: |
+          docker run -d --name pgbouncer --network host -v "$PWD/test/pgbouncer.ini:/pgbouncer.ini:ro" \
+            alpine:3.23 sh -c 'apk add --no-cache pgbouncer && exec pgbouncer /pgbouncer.ini'
+          timeout 60 sh -c 'until nc -z 127.0.0.1 6432; do sleep 1; done' || { docker logs pgbouncer; exit 1; }
+      - run: pnpm run test
+
   check:
     name: Lint and package
     runs-on: ubuntu-latest

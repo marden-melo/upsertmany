@@ -49,6 +49,8 @@ test('any other statement is unknown', () => {
   assert.equal(toUpsert(`${insert}${end}`, { ...target, schema: 'other' }), undefined)
   assert.ok(insertsInto(insert, 't'))
   assert.ok(insertsInto(`  with x as (select 1) insert into "t"`, 't'))
+  assert.ok(insertsInto(`WITH x AS (MERGE INTO "t" USING y ON true) SELECT 1`, 't'))
   assert.ok(!insertsInto('SELECT * FROM "t"', 't'))
+  assert.ok(!insertsInto('WITH x AS (SELECT * FROM "t") SELECT * FROM x', 't'))
   assert.ok(!insertsInto('INSERT INTO "log" ("a") VALUES ($1)', 't'))
 })

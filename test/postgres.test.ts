@@ -79,6 +79,45 @@ test('a trigger that turns two keys into one does not hide a row', async () => {
   await sql('DROP TRIGGER same ON warehouse.products')
 })
 
+test('an error of a trigger is not taken for one of the table or of the rows', async () => {
+  const failing = async (body: string) => {
+    await sql(`
+      CREATE OR REPLACE FUNCTION failing() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN ${body} RETURN NEW; END $$;
+      CREATE OR REPLACE TRIGGER failing BEFORE INSERT ON warehouse.products
+        FOR EACH ROW EXECUTE FUNCTION failing()`)
+    return upsert(1).then(
+      () => new Error('it did not fail'),
+      (error: unknown) => error as Error,
+    )
+  }
+  try {
+    for (const [body, message] of [
+      // The codes of a repeated key, of a missing index and of a table with partitions.
+      ['NEW.amount := (SELECT * FROM generate_series(1, 2));', /more than one row returned/],
+      [`RAISE EXCEPTION 'mine' USING ERRCODE = '42P10';`, /mine/],
+      [`RAISE EXCEPTION 'mine' USING ERRCODE = '0A000';`, /mine/],
+    ] as const) {
+      const error = await failing(body)
+      assert.notEqual(error.name, 'UpsertManyError', body)
+      assert.match(error.message, message)
+    }
+  } finally {
+    await sql('DROP TRIGGER failing ON warehouse.products')
+  }
+  assert.equal(await prisma.stockItem.count(), 0)
+})
+
+test('a table with rules is refused, and nothing is written', async () => {
+  await sql(`CREATE RULE nothing AS ON UPDATE TO warehouse.products WHERE false DO INSTEAD NOTHING`)
+  try {
+    await assert.rejects(upsert(1), { code: 'UNSUPPORTED_TABLE', message: /rules/ })
+  } finally {
+    await sql('DROP RULE nothing ON warehouse.products')
+  }
+  assert.equal(await prisma.stockItem.count(), 0)
+})
+
 test('a table with partitions is refused, and nothing is written', async () => {
   await sql(`
     DROP TABLE warehouse.products;

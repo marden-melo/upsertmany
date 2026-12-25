@@ -15,7 +15,7 @@ const optional = [
 /** The number of cells that are different, for each column. */
 async function differences(): Promise<Record<string, number>> {
   const columns = await prisma.$queryRaw<{ name: string }[]>`
-    SELECT column_name AS name FROM information_schema.columns
+    SELECT column_name::text AS name FROM information_schema.columns
     WHERE table_name = 'reference' AND column_name NOT IN ('created_at', 'updated_at')`
   assert.equal(columns.length, 45)
   const counts = columns.map(

@@ -136,6 +136,8 @@ model Shop {
   name     String    @unique
   city     String?
   products Product[]
+  /// Something else in the database fills it.
+  seenAt   DateTime? @updatedAt @ignore
 
   @@schema("public")
 }

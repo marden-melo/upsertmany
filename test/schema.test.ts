@@ -74,6 +74,7 @@ test('types and @updatedAt', () => {
     id String @id @db.Uuid
     updatedAt DateTime @default(now()) @updatedAt
     other DateTime @default(now()) // @updatedAt
+    seenAt DateTime? @updatedAt @ignore // Prisma does not write it
     list Decimal[] @db.Decimal(10, 2)`)
   assert.deepEqual(fields.get('list'), {
     name: 'list',
@@ -87,6 +88,7 @@ test('types and @updatedAt', () => {
   assert.equal(fields.get('id')!.isUuid, true)
   assert.equal(fields.get('updatedAt')!.isUpdatedAt, true)
   assert.equal(fields.get('other')!.isUpdatedAt, false)
+  assert.equal(fields.get('seenAt')!.isUpdatedAt, false)
 })
 
 test('Windows line breaks and more than one model', () => {

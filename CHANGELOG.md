@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - An extension can write to another table during the call when that table has a column with the name of the one being written. The call failed with `UNEXPECTED`.
 

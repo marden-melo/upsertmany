@@ -24,6 +24,9 @@ const unquote = (name: string) => name.slice(1, -1).replaceAll('""', '"')
  * with WITH can also only read, and then it has none of the words that insert.
  */
 export function insertsInto(sql: string, table: string): boolean {
+  // In a plain INSERT the table is known, and the same name can also be a column of another one.
+  const into = HEAD.exec(sql)?.[2]
+  if (into !== undefined) return unquote(into) === table
   return (
     /^\s*(?:INSERT|MERGE|COPY|WITH\b[^]*\b(?:INSERT|MERGE))\b/i.test(sql) &&
     sql.includes(quote(table))

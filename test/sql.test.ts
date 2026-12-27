@@ -53,4 +53,7 @@ test('any other statement is unknown', () => {
   assert.ok(!insertsInto('SELECT * FROM "t"', 't'))
   assert.ok(!insertsInto('WITH x AS (SELECT * FROM "t") SELECT * FROM x', 't'))
   assert.ok(!insertsInto('INSERT INTO "log" ("a") VALUES ($1)', 't'))
+  // Another table can have a column with the name of this one.
+  assert.ok(!insertsInto('INSERT INTO "public"."log" ("a","t") VALUES ($1,$2)', 't'))
+  assert.ok(!insertsInto('INSERT INTO "t"."log" ("a") VALUES ($1)', 't'))
 })

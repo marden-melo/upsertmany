@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An extension can write to another table during the call when that table has a column with the name of the one being written. The call failed with `UNEXPECTED`.
+
 ## 0.1.1
 
 - An error of a trigger is no longer reported as `DUPLICATE_KEY`, `NO_UNIQUE_INDEX` or `UNSUPPORTED_TABLE` because of its code.

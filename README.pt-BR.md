@@ -135,7 +135,7 @@ São medianas de 5 rodadas, cada uma num processo novo, em 24 de dezembro de 202
 - PostgreSQL 14, 15, 16, 17 e 18, com Prisma 7.10.1.
 - Os dois geradores: `prisma-client` em todos esses, e `prisma-client-js` com Prisma 7.10.1.
 - PgBouncer em modo de transação, com Prisma 7.10.1 e PostgreSQL 17.
-- `PrismaNeon`, do `@prisma/adapter-neon` 7.10.1, mas só com um PostgreSQL 17 local atrás de um proxy WebSocket, e fora do CI. Ninguém nos contou ainda como ele se sai [com um banco no Neon](https://github.com/marden-melo/upsertmany/issues/1). O `PrismaNeonHttp` não tem como funcionar, porque não tem transações.
+- `PrismaNeon`, do `@prisma/adapter-neon` 7.10.1, com um banco no Neon, nas strings de conexão direta e do pooler, com Prisma 7.10.1, `prisma-extension-upsertmany` 0.1.1 e Node.js 24.22.1: o exemplo criou 2 linhas, depois atualizou as duas, e uma transação que lançou erro não deixou nada para trás. Foi um teste manual, fora do CI. O `PrismaNeonHttp` não tem como funcionar, porque não tem transações.
 
 O teste principal grava linhas sorteadas com 45 colunas, de todos os tipos que o Prisma tem para PostgreSQL, uma vez com `upsertMany` e outra com o `upsert` do Prisma, linha por linha, e compara cada coluna das duas tabelas. Outros derrubam a conexão no meio, gravam as mesmas linhas em oito chamadas ao mesmo tempo e põem gatilhos e travas no caminho.
 

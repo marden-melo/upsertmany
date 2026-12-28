@@ -1,3 +1,6 @@
 allowBuilds:
   prisma: true
   '@prisma/engines': true
+# Fixed versions of packages that the tools for development still ask for in an old one.
+overrides:
+  mysql2: ^3.25.0
